@@ -6,7 +6,7 @@ import { adaptiveDifficulty, availableQuestions, collectionEntries, grade, quest
 export const questionById = new Map(questions.map(q => [q.id, q]));
 export const collectionOrder = ['before','desert','faith','power','translation','beyond'] as const;
 export type Mode = 'lesson' | 'due' | 'early';
-export type Attempt = { id: string; round: number; answer: string | null; mode: Mode; collection?: Collection };
+export type Attempt = { id: string; round: number; step?: number; answer: string | null; mode: Mode; collection?: Collection };
 export type Exam = { ids: string[]; answers: Record<string,string> };
 export type Archive = {
   version: 1;
@@ -48,7 +48,7 @@ export function restoreArchive(raw:string|null):Archive {
     const a=data.attempt, q=a?questionById.get(a.id):undefined;
     if(a&&q&&Number.isSafeInteger(a.round)&&a.round>=0&&['lesson','due','early'].includes(a.mode)&&
       (a.collection===undefined||collections.includes(a.collection))){
-      clean.attempt={id:a.id,round:a.round,answer:validAnswer(q,a.answer)?a.answer:null,mode:a.mode,...(a.collection?{collection:a.collection}:{})};
+      clean.attempt={id:a.id,round:a.round,answer:validAnswer(q,a.answer)?a.answer:null,mode:a.mode,...(a.step&&Number.isInteger(a.step)&&a.step>=1&&a.step<=5?{step:a.step}:{}),...(a.collection?{collection:a.collection}:{})};
     }
     const ids=validStrings(data.exam?.ids,s=>questionById.has(s)).slice(0,6);
     if(ids.length){

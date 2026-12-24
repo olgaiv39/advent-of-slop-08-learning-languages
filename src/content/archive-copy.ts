@@ -39,6 +39,8 @@ export const archiveCopy = {
   due:tr('Due now','Do powtórki teraz','Пора повторить'),
   startDue:tr('Start due reviews','Rozpocznij zaplanowane powtórki','Начать запланированные повторения'),
   earlyPractice:tr('Practise at any time','Poćwicz w dowolnej chwili','Потренироваться в любое время'),
+  sessionDone:tr('Five questions reviewed. Continue when you’re ready.','Pięć pytań powtórzonych. Wróć do ćwiczeń w dogodnej chwili.','Вы разобрали пять вопросов. Продолжайте, когда будете готовы.'),
+  fullDataset:tr('Full research dataset · includes plot material','Pełny zestaw danych · zawiera szczegóły fabuły','Полный набор данных · содержит подробности сюжета'),
   noDue:tr('Your next scheduled reviews will appear here.','Tutaj pojawią się kolejne zaplanowane powtórki.','Здесь появятся следующие запланированные повторения.'),
   counts:tr('Visible results','Widoczne wyniki','Видимые результаты'),
   lookUp:tr('Look up a word or meaning','Wyszukaj słowo lub znaczenie','Найти слово или значение'),

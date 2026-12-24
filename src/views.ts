@@ -58,7 +58,7 @@ export function layout(c:LocalView,body:string) {
     <footer class="site-footer shell">
       <p>${x(uiText(c,'genre'))} · ${x(uiText(c,'privacy'))}</p>
       <div><a href="https://github.com/olgaiv39/advent-of-slop-08-learning-languages/blob/main/METHODOLOGY.md">${x(uiText(c,'methods'))}</a>
-      <a href="./data/arrakis.json" download>${x(uiText(c,'dataset'))}</a>
+      <a href="./data/arrakis.json" download>${x(caption(c,'fullDataset'))}</a>
       <a href="${companion}?lang=${c.lang}">${x(uiText(c,'companion'))}</a></div>
     </footer>
     <div role="status" id="notice" class="sr-only">${x(c.note)}</div>`;
