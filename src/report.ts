@@ -36,10 +36,13 @@ export async function makeReport(data:Report,lang:Language):Promise<Blob>{
   const photo=await image('./art/folio.webp').catch(()=>undefined);
   if(photo){
     const scale=1440/photo.width;
-    c.drawImage(photo,0,-photo.height*scale*.28,1440,photo.height*scale);
-    const fade=c.createLinearGradient(0,0,0,570);
-    fade.addColorStop(0,'#1b17155c');fade.addColorStop(.4,'#1b17158a');fade.addColorStop(1,'#1b1715');
-    c.fillStyle=fade;c.fillRect(0,0,1440,570);
+    const height=photo.height*scale, top=-height*.23;
+    c.drawImage(photo,0,top,1440,height);
+    const bottom=top+height;
+    const fade=c.createLinearGradient(0,0,0,bottom);
+    fade.addColorStop(0,'#1b17154d');fade.addColorStop(.38,'#1b17159c');
+    fade.addColorStop(.84,'#1b1715');fade.addColorStop(1,'#1b1715');
+    c.fillStyle=fade;c.fillRect(0,0,1440,Math.ceil(bottom));
   }
   c.strokeStyle='#ab8a635e';c.lineWidth=2;c.strokeRect(35,35,1370,1010);
   line(label('archive').toLocaleUpperCase(lang),84,116,'600 23px system-ui',ivory);
@@ -61,7 +64,8 @@ export async function makeReport(data:Report,lang:Language):Promise<Blob>{
   words(data.topics.length?data.topics.map(item=>item.spelling).join('  ·  '):label('noRevisit'),
     84,775,1260,41,muted,'28px system-ui');
   words(label('reportScope'),84,938,1240,34,muted,'24px system-ui');
-  const page=new URL(document.baseURI);page.hash='';page.search='';
+  const canonical=document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content;
+  const page=new URL(canonical||document.baseURI,document.baseURI);page.hash='';page.search='';
   line(page.host+page.pathname,84,1003,'20px system-ui',sand);
   return new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(new Error('PNG unavailable')),'image/png'));
 }

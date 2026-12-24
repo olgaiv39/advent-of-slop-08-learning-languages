@@ -89,7 +89,7 @@ function update(selector?:string) {
 function notes(id:keyof typeof archiveCopy) {
   state.note=t(id);
 }
-function chooseQuestion(mode:Mode,collection?:Collection,indexedId?:string){
+function chooseQuestion(mode:Mode,collection?:Collection,indexedId?:string,step=1){
   const {spoiler,correct}=state.state;
   const now=Date.now();
   let pool=collection?lessonBank(collection,spoiler):availableQuestions(spoiler);
@@ -101,7 +101,7 @@ function chooseQuestion(mode:Mode,collection?:Collection,indexedId?:string){
     if(incomplete.length)pool=incomplete;
   }
   const q=indexedId?pool.find(q=>q.id===indexedId):nextQuestion(pool,state.progress,now,mode!=='due');
-  state.state.attempt=q?{id:q.id,round:state.progress.reviews[q.entry]?.attempts??0,answer:null,mode,...(collection?{collection}:{})}:null;
+  state.state.attempt=q?{id:q.id,round:state.progress.reviews[q.entry]?.attempts??0,step,answer:null,mode,...(collection?{collection}:{})}:null;
   if(!q)notes(mode==='due'?'noDue':'empty');
   update(q?'#question-title':'#practice-status');
   document.querySelector('#practice')?.scrollIntoView({block:'nearest'});
@@ -237,7 +237,9 @@ app.addEventListener('click',event=>{
       chooseQuestion('early');break;
     case 'next':{
       const attempt=state.state.attempt;
-      if(attempt)chooseQuestion(attempt.mode,attempt.collection);
+      if(attempt&&(attempt.step??1)>=5){
+        state.state.attempt=null;notes('sessionDone');update('#practice-status');
+      }else if(attempt)chooseQuestion(attempt.mode,attempt.collection,undefined,(attempt.step??1)+1);
       break;
     }
     case 'answer':{

@@ -210,6 +210,10 @@ async function layouts(browser){
     if(capture){
       const {page:p}=await open(browser,{width:1200,height:630});
       await p.locator('.hero-art').evaluate(img=>img.decode());
+      await p.addStyleTag({content:`.site-top{min-height:40px}.major-nav a{min-height:35px}
+        .hero{min-height:527px}.hero-copy{padding:19px 0}
+        .hero h1{font-size:5.25rem}.opening-discovery{margin-top:20px;padding:16px 21px}
+        .hero-links{margin-top:4px}`});
       await p.screenshot({path:'qa-output/preview.png',animations:'disabled'});
       await p.close();
     }

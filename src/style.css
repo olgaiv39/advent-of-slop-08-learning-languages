@@ -317,6 +317,8 @@ summary { color:var(--gold); min-height:42px; align-content:center }
   .languages button { min-width:31px; min-height:41px; font-size:.7rem }
   .wordmark { gap:5px; font-size:.9rem; letter-spacing:0 }
   .wordmark .mark { width:8px; height:8px }
+  .major-nav { flex-wrap:wrap; gap:0 1rem; overflow:visible; padding-block:4px }
+  .major-nav a { min-height:34px }
   .hero { min-height:560px }
   .hero h1 { max-width:10.9ch }
   .hero-copy { padding:33px 0 27px }
