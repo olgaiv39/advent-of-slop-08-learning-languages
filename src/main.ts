@@ -136,7 +136,8 @@ app.addEventListener('click',event=>{
   const word=button.dataset.word;
   if(word&&entries.has(word)){
     selected=entries.get(word)!;render();
-    app.querySelector<HTMLButtonElement>(`[data-word="${word}"]`)?.focus();return;
+    const target=matchMedia('(max-width: 650px)').matches?'#word-title':`[data-word="${word}"]`;
+    app.querySelector<HTMLElement>(target)?.focus();return;
   }
   if(button.dataset.choice&&question&&answer===null){
     answer=button.dataset.choice;

@@ -12,6 +12,9 @@ const css = `
     background: #0f3b2d;
     font: 700 0.8125rem/1.2 system-ui, sans-serif;
   }
+  @media (max-width: 650px) {
+    nav { position: absolute; }
+  }
   a,
   button {
     flex: none;
