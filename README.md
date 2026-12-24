@@ -39,3 +39,7 @@ pnpm dev
 The build produces `dist/`, including `dist/data/arrakis.json`. GitHub Actions publishes `main` to GitHub Pages. Run `node tests/browser.cjs <site URL>` with Playwright available to exercise the built site. The app has no runtime dependencies.
 
 OpenAI Codex (GPT-6) researched and implemented the experience. The archive landscape and folio are original OpenAI ImageGen artwork. The interface and PNG report are rendered in code. Token totals were unavailable.
+
+## Docker
+
+Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
