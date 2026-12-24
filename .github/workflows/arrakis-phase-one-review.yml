@@ -1,0 +1,52 @@
+name: Review the Arrakis vocabulary foundation
+on:
+  push:
+    branches: [arrakis-phase-one-review]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VITE_SITE_URL: https://olgaiv39.github.io/advent-of-slop-08-learning-languages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - name: Confirm reproducible export
+        run: |
+          cp dist/data/arrakis.json "$RUNNER_TEMP/arrakis.json"
+          node scripts/export-data.mjs
+          cmp dist/data/arrakis.json "$RUNNER_TEMP/arrakis.json"
+          wc -c dist/data/arrakis.json
+      - name: Exercise the built preview in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/arrakis-browser" --no-save playwright@1.58.2
+          export ARRAKIS_PLAYWRIGHT="$RUNNER_TEMP/arrakis-browser/node_modules/playwright"
+          if command -v google-chrome > /dev/null; then
+            export ARRAKIS_CHROMIUM="$(command -v google-chrome)"
+          else
+            "$RUNNER_TEMP/arrakis-browser/node_modules/.bin/playwright" install chromium
+          fi
+          mkdir -p "$RUNNER_TEMP/arrakis-www/advent-of-slop-08-learning-languages" qa-output
+          cp -a dist/. "$RUNNER_TEMP/arrakis-www/advent-of-slop-08-learning-languages/"
+          python -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/arrakis-www" > "$RUNNER_TEMP/arrakis-server.log" 2>&1 &
+          trap 'kill $!' EXIT
+          local_url=http://127.0.0.1:4173/advent-of-slop-08-learning-languages/
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS "$local_url" -o /dev/null
+          ARRAKIS_CAPTURE=1 node tests/browser.cjs "$local_url"
+      - name: Save preview and mobile screenshots
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add qa-output/arrakis-preview.png qa-output/arrakis-mobile.png
+          git diff --cached --quiet && exit 0
+          git commit -m 'Capture the Arrakis Phase 1 preview in Chromium'
+          git push origin HEAD:arrakis-phase-one-review
