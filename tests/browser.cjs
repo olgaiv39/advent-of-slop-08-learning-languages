@@ -213,7 +213,7 @@ async function layouts(browser){
       await p.addStyleTag({content:`.site-top{min-height:40px}.major-nav a{min-height:35px}
         .hero{min-height:527px}.hero-copy{padding:19px 0}
         .hero h1{font-size:5.25rem}.opening-discovery{margin-top:20px;padding:16px 21px}
-        .hero-links{margin-top:4px}`});
+        .hero-links{visibility:hidden;margin-top:4px}`});
       await p.screenshot({path:'qa-output/preview.png',animations:'disabled'});
       await p.close();
     }
