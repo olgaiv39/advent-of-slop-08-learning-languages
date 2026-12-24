@@ -59,6 +59,8 @@ const capture = process.env.ARRAKIS_CAPTURE === '1';
       assert.ok(await mobile.locator('[data-lang="'+lang+'"][aria-pressed=true]').isVisible());
       await mobile.locator('[data-word="sa-fadla"]').tap();
       assert.equal(await mobile.locator('#word-title').textContent(),'Sa fadla');
+      assert.equal(await mobile.evaluate(()=>document.activeElement.id),'word-title');
+      assert.equal(await mobile.locator('advent-badge nav').evaluate(nav=>getComputedStyle(nav).position),'absolute');
       if(capture&&lang==='pl')await mobile.screenshot({path:'qa-output/arrakis-mobile.png',fullPage:true});
       await mobile.close();
     }
