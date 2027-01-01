@@ -1,3 +1,4 @@
+import { practiceQuestion } from './session.ts';
 import { entryCopy, languages, type Language } from './content/copy.ts';
 import { archiveCopy as a } from './content/archive-copy.ts';
 import { classCopy, ui } from './content/ui.ts';
@@ -171,12 +172,10 @@ function entryDetail(c:LocalView,e:Entry,rehearse=false){
 function practicePanel(c:LocalView,collection?:Collection){
   const fromLesson=collection!==undefined;
   const attempt=c.state.attempt;
-  const open=attempt&&(fromLesson?attempt.mode==='lesson'&&attempt.collection===collection:attempt.mode!=='lesson');
-  const q=open?questionById.get(attempt.id):undefined;
-  const canShow=q&&questionSpoiler(q)<=c.state.spoiler&&(!fromLesson||lessonBank(collection!,c.state.spoiler).includes(q));
+  const q=practiceQuestion(c.state,collection);
   return `<section id="practice" class="practice">
     <h2>${x(uiText(c,'practice'))}</h2>
-    ${open&&canShow?questionView(c,q,attempt.round,attempt.answer):`
+    ${attempt&&q?questionView(c,q,attempt.round,attempt.answer):`
       <div class="actions">${fromLesson?button(caption(c,'practiceLesson'),'lesson-start',collection,'action'):
         button(caption(c,'startDue'),'due-start','','action')+button(caption(c,'earlyPractice'),'early-start')}</div>`}
     ${c.note?`<p id="practice-status" tabindex="-1" class="muted">${x(c.note)}</p>`:''}
