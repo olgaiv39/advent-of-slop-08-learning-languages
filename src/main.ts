@@ -25,7 +25,7 @@ function load(key:string):string|null {
 function save(key:string,value:string){
   try{localStorage.setItem(key,value);}catch{ /* The current session remains usable. */ }
 }
-const journal=new JournalStorage(()=>localStorage);
+const journal=new JournalStorage(()=>localStorage,()=>sessionStorage);
 const [rawArchive,rawProgress]=journal.initial;
 const archive=restoreArchive(rawArchive);
 const state:LocalView={
@@ -43,10 +43,15 @@ let presentedUrl=location.href;
 const from=() => state.route;
 const t=(id:keyof typeof archiveCopy)=>archiveCopy[id][state.lang];
 const messages={
-  unavailable:tr('Progress could not be saved. This session is still open.','Nie udało się zapisać postępów. Sesja jest nadal otwarta.','Не удалось сохранить прогресс. Сеанс всё ещё открыт.'),
+  unavailable:tr('Progress could not be saved. This session is still open. Retry before reloading if you want to keep these changes.','Nie udało się zapisać postępów. Sesja jest nadal otwarta. Ponów zapis przed odświeżeniem, aby zachować zmiany.','Не удалось сохранить прогресс. Сеанс всё ещё открыт. Повторите сохранение перед перезагрузкой, чтобы сохранить изменения.'),
   changed:tr('Saved progress changed in another session. This session is still open.','Zapis zmienił się w innej sesji. Ta sesja jest nadal otwarta.','Сохранённый прогресс изменился в другом сеансе. Этот сеанс всё ещё открыт.'),
   unsupported:tr('The existing saved record is unreadable or uses a different version. It has been preserved.','Istniejący zapis jest nieczytelny lub ma inną wersję. Został zachowany.','Сохранённая запись не читается или имеет другую версию. Она сохранена.'),
+  recovery:tr('A previous save was interrupted. Your recovered changes are open. Retry to save them.','Poprzedni zapis został przerwany. Odzyskane zmiany są otwarte. Ponów zapis, aby je zachować.','Предыдущее сохранение было прервано. Восстановленные изменения открыты. Повторите сохранение, чтобы их записать.'),
+  'blocked-recovery':tr('The saved journal could not be read. Reload to recover this tab’s pending changes.','Nie udało się odczytać zapisanego dziennika. Odśwież stronę, aby odzyskać oczekujące zmiany w tej karcie.','Не удалось прочитать сохранённый журнал. Перезагрузите страницу, чтобы восстановить ожидающие сохранения изменения в этой вкладке.'),
+  'invalid-recovery':tr('The recovery copy could not be read. The saved journal was preserved.','Nie udało się odczytać kopii odzyskiwania. Zapisany dziennik został zachowany.','Не удалось прочитать копию восстановления. Сохранённый журнал оставлен без изменений.'),
+  'legacy-gap':tr('This older answer is missing its review history. Please check the saved journal before relying on its schedule.','W starszej odpowiedzi brakuje historii powtórek. Sprawdź zapisany dziennik przed skorzystaniem z harmonogramu.','У этого прежнего ответа отсутствует история повторения. Проверьте сохранённый журнал, прежде чем полагаться на расписание.'),
   retry:tr('Retry saving','Ponów zapis','Повторить сохранение'),
+  reopen:tr('Reload to recover changes','Odśwież, aby odzyskać zmiany','Перезагрузить для восстановления изменений'),
   reload:tr('Load saved progress','Wczytaj zapisane postępy','Загрузить сохранённый прогресс'),
   confirm:tr('Load the saved progress and discard unsaved changes in this tab?','Wczytać zapis i odrzucić niezapisane zmiany w tej karcie?','Загрузить сохранённый прогресс и отбросить несохранённые изменения в этой вкладке?'),
 };
@@ -54,7 +59,7 @@ function journalBytes(){
   state.state.activeFolio=state.folio;state.state.readingChallenge=state.readingChallenge;
   return [JSON.stringify(state.state),JSON.stringify(state.progress)] as const;
 }
-let savedProjection=journalBytes(), journalStatus:SaveStatus=null;
+let savedProjection=journalBytes(), journalStatus:SaveStatus=journal.startup;
 function persist(retry=false){
   const values=journalBytes();
   if(!retry&&values.every((value,i)=>value===savedProjection[i]))return;
@@ -62,14 +67,18 @@ function persist(retry=false){
   if(!journalStatus)savedProjection=values;
 }
 function renderJournalStatus(){
-  if(!journalStatus)return;
+  const attempt=state.state.attempt;
+  const question=attempt?.answer!=null?questionById.get(attempt.id):undefined;
+  const gap=question&&attempt&&(state.progress.reviews[question.entry]?.attempts??0)<=attempt.round;
+  if(!journalStatus&&!gap)return;
   const panel=document.createElement('aside');
   panel.className='shell';
   const notice=document.createElement('p');
   notice.id='journal-status';notice.tabIndex=-1;notice.setAttribute('role','status');
-  notice.textContent=messages[journalStatus][state.lang];
+  notice.textContent=messages[journalStatus??'legacy-gap'][state.lang];
   panel.append(notice);
-  for(const action of ['retry','reload'] as const){
+  const controls=journalStatus==='blocked-recovery'?['reopen','reload'] as const:journalStatus?['retry','reload'] as const:[];
+  for(const action of controls){
     const control=document.createElement('button');
     control.type='button';control.dataset.action='storage-'+action;control.textContent=messages[action][state.lang];
     panel.append(control);
@@ -289,8 +298,14 @@ app.addEventListener('click',event=>{
       state.query='';state.classification='';state.filterCollection='';render();focus('#query');break;
     case 'storage-retry':
       persist(true);render();focus(journalStatus?'#journal-status':'#content');break;
-    case 'storage-reload':
+    case 'storage-reopen':
       if(window.confirm(messages.confirm[state.lang]))location.reload();break;
+    case 'storage-reload':
+      if(window.confirm(messages.confirm[state.lang])){
+        if(journal.discardRecovery())location.reload();
+        else {journalStatus='unavailable';render();focus('#journal-status');}
+      }
+      break;
     case 'reset':
       reset();break;
     case 'start-exam':

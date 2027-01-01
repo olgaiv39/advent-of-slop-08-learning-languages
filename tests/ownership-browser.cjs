@@ -1,13 +1,16 @@
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.ARRAKIS_PLAYWRIGHT||'playwright');
 const url=process.argv[2];
-const progress='arrakis-progress-v1',archive='arrakis-archive-state-v1';
+const progress='arrakis-progress-v1',archive='arrakis-archive-state-v1',journal='arrakis-journal-v2';
 async function visit(page,id){
   await page.evaluate(id=>location.hash='#/lexicon/'+id,id);
-  await page.waitForSelector('#word-title');
+  await page.waitForFunction(id=>document.querySelector('#word-title')?.textContent?.toLowerCase().includes(id),id);
   assert.match(await page.locator('#word-title').textContent(),new RegExp(id,'i'));
 }
-const saved=(page,key)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+const saved=(page,key)=>page.evaluate(({key,journal,archive})=>{
+  const row=JSON.parse(localStorage.getItem(journal));
+  return row?row[key===archive?'archive':'progress']:JSON.parse(localStorage.getItem(key));
+},{key,journal,archive});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.ARRAKIS_CHROMIUM||undefined});
  try{
@@ -22,7 +25,7 @@ const saved=(page,key)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))
    await context.close();
   }
   const p=await browser.newPage();
-  await p.addInitScript(({archive,progress})=>{
+  await p.addInitScript(({journal,progress})=>{
    const get=Storage.prototype.getItem, set=Storage.prototype.setItem;
    let denyRead=!sessionStorage.getItem('injected-startup');
    if(denyRead){
@@ -34,10 +37,10 @@ const saved=(page,key)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))
     return get.call(this,key);
    };
    Storage.prototype.setItem=function(key,value){
-    if(window.denySave&&key===archive)throw Error('injected write failure');
+    if(window.denySave&&key===journal)throw Error('injected write failure');
     return set.call(this,key,value);
    };
-  },{archive,progress});
+  },{journal,progress});
   await p.goto(url);
   await visit(p,'sietch');
   assert.equal((await saved(p,progress)).reviews.arrakis.attempts,2);

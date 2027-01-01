@@ -21,12 +21,25 @@ The owner merges after review. Publish runs the shared validation, uploads the t
 
 The practice UI and answer handlers share the displayed-question contract. A review
 credits one answer on its owning lesson or journal screen. Exam feedback must be
-advanced before another answer is accepted. The journal keeps both legacy V1 keys
-and checks both observed records before writing. A failed startup read conveys no
-write permission. Conflicts preserve the current view and offer loading the saved
-record with confirmation. Retry uses the latest in-memory progress. Browser
-localStorage cannot compare and write atomically across tabs, and the two
-historical keys cannot commit in a single transaction.
+advanced before another answer is accepted. The journal reads both legacy V1 keys. The first successful save migrates to
+`arrakis-journal-v2`, which stores the full archive and review state in one
+localStorage record. The original V1 keys are left untouched. Migration checks
+both legacy bytes and the absence of the new key before committing. Later saves
+check only the authoritative V2 record.
+
+If a write is rejected, a complete same-tab recovery copy with the exact source
+record can be saved to sessionStorage. If a later read fails, a previously
+verified record can still serve as the source for that copy. Reload can restore that state and show
+that a retry is still due. Retry commits the snapshot rather than replaying
+answers. A changed or deleted source blocks recovery, and loading saved
+progress requires confirmation before releasing the recovery copy. Malformed
+and newer records are preserved. An inherited answered attempt with missing
+review history is reported without synthesizing counts or due dates.
+
+One localStorage record prevents mixed commits. The browser does not guarantee
+atomic compare-and-write between tabs. If both stores are unavailable or the tab
+is closed, uncommitted changes may be lost and the last durable state remains
+coherent.
 
 The location coordinator renders Back and Forward after either a popstate or
 hashchange event. It applies the URL language and ignores duplicate events for

@@ -5,7 +5,7 @@ const site = process.argv[2] || 'http://127.0.0.1:4173/advent-of-slop-08-learnin
 const capture = process.env.ARRAKIS_CAPTURE === '1';
 
 const action=(p,name,value)=>p.locator(`[data-action="${name}"]${value===undefined?'':`[data-value="${value}"]`}`);
-const key='arrakis-progress-v1';
+const key='arrakis-progress-v1',journal='arrakis-journal-v2';
 async function open(browser,viewport,lang='en',legacy=false){
   const mobile=viewport.width<650;
   const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
@@ -39,7 +39,10 @@ async function shot(p,name){
   });
   await p.screenshot({path:`qa-output/${name}.jpg`,type:'jpeg',quality:92,animations:'disabled'});
 }
-const storage=(p,name)=>p.evaluate(name=>JSON.parse(localStorage.getItem(name)),name);
+const storage=(p,name)=>p.evaluate(({name,journal})=>{
+  const saved=JSON.parse(localStorage.getItem(journal));
+  return saved?saved.progress:JSON.parse(localStorage.getItem(name));
+},{name,journal});
 async function exercise(browser) {
   const {page:p,errors}=await open(browser,{width:1440,height:900},'en',true);
   assert.equal(await p.title(),'The Language of Arrakis');
@@ -123,11 +126,11 @@ async function exercise(browser) {
   await action(p,'read-mark').click();
   assert.ok(await p.getByText('Folio read',{exact:true}).isVisible());
 
-  await p.evaluate(key=>{
-    const progress=JSON.parse(localStorage.getItem(key));
-    progress.reviews.arrakis.due=0;
-    localStorage.setItem(key,JSON.stringify(progress));
-  },key);
+  await p.evaluate(journal=>{
+    const snapshot=JSON.parse(localStorage.getItem(journal));
+    snapshot.progress.reviews.arrakis.due=0;
+    localStorage.setItem(journal,JSON.stringify(snapshot));
+  },journal);
   await p.reload();
   await go(p,'progress','.progress-main');
   await action(p,'due-start').click();
