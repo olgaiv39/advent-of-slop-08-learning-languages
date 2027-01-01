@@ -18,3 +18,12 @@ To run the smoke test locally, install `playwright@1.58.2` with npm in a tempora
 Open a pull request targeting main. Initial topic-branch pushes run the build and model checks. Full browser checks run on pull requests, manual CI, deployment builds and reruns of topic-branch CI. CI evidence is attached to the workflow run. Use the manual CI audit input when reviewing pnpm advisories.
 
 The owner merges after review. Publish runs the shared validation, uploads the tested artifact and deploys from main. The dependent verification job checks the expected release SHA and critical asset hashes after a bounded propagation period. If live verification fails after deployment succeeded, inspect the Pages URL and release marker in the verification log before retrying Publish. Checkout and validation use read-only permissions. The production URL is [The Language of Arrakis](https://olgaiv39.github.io/advent-of-slop-08-learning-languages/).
+
+The practice UI and answer handlers share the displayed-question contract. A review
+credits one answer on its owning lesson or journal screen. Exam feedback must be
+advanced before another answer is accepted. The journal keeps both legacy V1 keys
+and checks both observed records before writing. A failed startup read conveys no
+write permission. Conflicts preserve the current view and offer loading the saved
+record with confirmation. Retry uses the latest in-memory progress. Browser
+localStorage cannot compare and write atomically across tabs, and the two
+historical keys cannot commit in a single transaction.

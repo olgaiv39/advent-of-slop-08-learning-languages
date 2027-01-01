@@ -1,33 +1,37 @@
 import './style.css';
-import { languages, type Language } from './content/copy.ts';
+import { languages, tr, type Language } from './content/copy.ts';
 import { archiveCopy } from './content/archive-copy.ts';
 import { ui } from './content/ui.ts';
 import { type Collection } from './content/lexicon.ts';
 import { readings } from './content/lessons.ts';
 import {
-  availableQuestions, freshProgress, grade, languageFor, nextQuestion, questionSpoiler,
+  freshProgress, languageFor, questionSpoiler,
   recordReview, restoreProgress, visibleEntries,
 } from './learning.ts';
 import {
-  dueEntries, examQuestions, freshArchive, lessonBank, orderedLesson, planExam, questionById, reportSummary,
+  freshArchive, orderedLesson, planExam, questionById, reportSummary,
   restoreArchive, routeFor, visibleEntry, type Mode, type Route,
 } from './archive.ts';
 import { comparison, dictionary, dictionaryBody, examination, home, layout, lesson, progressPage, readingPage, type LocalView } from './views.ts';
 import { makeReport } from './report.ts';
+import { JournalStorage, type SaveStatus } from './journal.ts';
+import { answerExam, answerPractice, practiceQuestion, startPractice } from './session.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
-const progressKey='arrakis-progress-v1', languageKey='arrakis-language', archiveKey='arrakis-archive-state-v1';
+const languageKey='arrakis-language';
 function load(key:string):string|null {
   try{return localStorage.getItem(key);}catch{return null;}
 }
 function save(key:string,value:string){
   try{localStorage.setItem(key,value);}catch{ /* The current session remains usable. */ }
 }
-const archive=restoreArchive(load(archiveKey));
+const journal=new JournalStorage(()=>localStorage);
+const [rawArchive,rawProgress]=journal.initial;
+const archive=restoreArchive(rawArchive);
 const state:LocalView={
   lang:languageFor(new URL(location.href),load(languageKey),navigator.languages),
   state:archive,
-  progress:restoreProgress(load(progressKey)),
+  progress:restoreProgress(rawProgress),
   route:routeFor(location.hash),
   note:'',card:'',extraWords:false,recall:0,
   query:'',classification:'',filterCollection:'',
@@ -37,20 +41,48 @@ const state:LocalView={
 let viewedExam:string|null=null;
 const from=() => state.route;
 const t=(id:keyof typeof archiveCopy)=>archiveCopy[id][state.lang];
-function persist(){
+const messages={
+  unavailable:tr('Progress could not be saved. This session is still open.','Nie udało się zapisać postępów. Sesja jest nadal otwarta.','Не удалось сохранить прогресс. Сеанс всё ещё открыт.'),
+  changed:tr('Saved progress changed in another session. This session is still open.','Zapis zmienił się w innej sesji. Ta sesja jest nadal otwarta.','Сохранённый прогресс изменился в другом сеансе. Этот сеанс всё ещё открыт.'),
+  unsupported:tr('The existing saved record is unreadable or uses a different version. It has been preserved.','Istniejący zapis jest nieczytelny lub ma inną wersję. Został zachowany.','Сохранённая запись не читается или имеет другую версию. Она сохранена.'),
+  retry:tr('Retry saving','Ponów zapis','Повторить сохранение'),
+  reload:tr('Load saved progress','Wczytaj zapisane postępy','Загрузить сохранённый прогресс'),
+  confirm:tr('Load the saved progress and discard unsaved changes in this tab?','Wczytać zapis i odrzucić niezapisane zmiany w tej karcie?','Загрузить сохранённый прогресс и отбросить несохранённые изменения в этой вкладке?'),
+};
+function journalBytes(){
   state.state.activeFolio=state.folio;state.state.readingChallenge=state.readingChallenge;
-  save(archiveKey,JSON.stringify(state.state));
-  save(progressKey,JSON.stringify(state.progress));
+  return [JSON.stringify(state.state),JSON.stringify(state.progress)] as const;
+}
+let savedProjection=journalBytes(), journalStatus:SaveStatus=null;
+function persist(retry=false){
+  const values=journalBytes();
+  if(!retry&&values.every((value,i)=>value===savedProjection[i]))return;
+  journalStatus=journal.save(values,retry);
+  if(!journalStatus)savedProjection=values;
+}
+function renderJournalStatus(){
+  if(!journalStatus)return;
+  const panel=document.createElement('aside');
+  panel.className='shell';
+  const notice=document.createElement('p');
+  notice.id='journal-status';notice.tabIndex=-1;notice.setAttribute('role','status');
+  notice.textContent=messages[journalStatus][state.lang];
+  panel.append(notice);
+  for(const action of ['retry','reload'] as const){
+    const control=document.createElement('button');
+    control.type='button';control.dataset.action='storage-'+action;control.textContent=messages[action][state.lang];
+    panel.append(control);
+  }
+  app.querySelector('#content')?.prepend(panel);
 }
 function selectedCard(collection:Collection){
   const available=orderedLesson(collection,state.state.spoiler);
   return available.find(item=>item.id===state.card)??available[0];
 }
 function markSeen(id:string){
-  if(visibleEntry(id,state.state.spoiler)&&!state.state.seen.includes(id)){
-    state.state.seen.push(id);
-    persist();
-  }
+  if(!visibleEntry(id,state.state.spoiler)||state.state.seen.includes(id))return false;
+  state.state.seen.push(id);
+  return true;
 }
 function render() {
   const view=from();
@@ -77,6 +109,7 @@ function render() {
     default:body=home(state);
   }
   app.innerHTML=layout(state,body);
+  renderJournalStatus();
 }
 
 function focus(selector:string){
@@ -90,20 +123,10 @@ function notes(id:keyof typeof archiveCopy) {
   state.note=t(id);
 }
 function chooseQuestion(mode:Mode,collection?:Collection,indexedId?:string,step=1){
-  const {spoiler,correct}=state.state;
-  const now=Date.now();
-  let pool=collection?lessonBank(collection,spoiler):availableQuestions(spoiler);
-  if(mode==='due'){
-    const due=new Set(dueEntries(state.progress,spoiler,now).map(e=>e.id));
-    pool=pool.filter(q=>due.has(q.entry));
-  }else if(!indexedId){
-    const incomplete=pool.filter(q=>!correct.includes(q.id));
-    if(incomplete.length)pool=incomplete;
-  }
-  const q=indexedId?pool.find(q=>q.id===indexedId):nextQuestion(pool,state.progress,now,mode!=='due');
-  state.state.attempt=q?{id:q.id,round:state.progress.reviews[q.entry]?.attempts??0,step,answer:null,mode,...(collection?{collection}:{})}:null;
-  if(!q)notes(mode==='due'?'noDue':'empty');
-  update(q?'#question-title':'#practice-status');
+  const attempt=startPractice(state.state,state.progress,Date.now(),mode,collection,indexedId,step);
+  state.state.attempt=attempt;
+  if(!attempt)notes(mode==='due'?'noDue':'empty');
+  update(attempt?'#question-title':'#practice-status');
   document.querySelector('#practice')?.scrollIntoView({block:'nearest'});
 }
 function setSpoiler(value:string){
@@ -232,24 +255,22 @@ app.addEventListener('click',event=>{
       if(lessonId)chooseQuestion('lesson',lessonId,action==='select-question'?value:undefined);
       break;
     case 'due-start':
-      chooseQuestion('due');break;
+      if(route.view==='progress')chooseQuestion('due');break;
     case 'early-start':
-      chooseQuestion('early');break;
+      if(route.view==='progress')chooseQuestion('early');break;
     case 'next':{
       const attempt=state.state.attempt;
-      if(attempt&&(attempt.step??1)>=5){
+      if((route.view!=='lesson'&&route.view!=='progress')||attempt?.answer==null||!practiceQuestion(state.state,lessonId))break;
+      if((attempt.step??1)>=5){
         state.state.attempt=null;notes('sessionDone');update('#practice-status');
       }else if(attempt)chooseQuestion(attempt.mode,attempt.collection,undefined,(attempt.step??1)+1);
       break;
     }
     case 'answer':{
-      const attempt=state.state.attempt,q=attempt?questionById.get(attempt.id):undefined;
-      if(!attempt||!q||attempt.answer!==null||questionSpoiler(q)>state.state.spoiler||!q.choices.includes(value))break;
-      const success=grade(q,value);
-      attempt.answer=value;
-      state.progress=recordReview(state.progress,q.entry,success,Date.now());
-      if(success&&!state.state.correct.includes(q.id))state.state.correct.push(q.id);
-      markSeen(q.entry);update('#question-feedback');break;
+      if(route.view!=='lesson'&&route.view!=='progress')break;
+      const next=answerPractice(state.state,state.progress,lessonId,value,Date.now());
+      if(next){state.state=next.archive;state.progress=next.progress;update('#question-feedback');}
+      break;
     }
     case 'compare-entry':
       if(visibleEntry(value,state.state.spoiler)){
@@ -265,17 +286,18 @@ app.addEventListener('click',event=>{
       setSpoiler('1');state.compareId='drink-sand';state.compareTab='literal';update('.translation-word h2');break;
     case 'filters-clear':
       state.query='';state.classification='';state.filterCollection='';render();focus('#query');break;
+    case 'storage-retry':
+      persist(true);render();focus(journalStatus?'#journal-status':'#content');break;
+    case 'storage-reload':
+      if(window.confirm(messages.confirm[state.lang]))location.reload();break;
     case 'reset':
       reset();break;
     case 'start-exam':
       state.state.exam=planExam(state.progress,state.state.spoiler);viewedExam=null;update('#question-title');break;
     case 'exam-answer':{
-      const exam=state.state.exam;
-      if(!exam)break;
-      const q=examQuestions(exam,state.state.spoiler).find(item=>!exam.answers[item.id]);
-      if(q&&q.choices.includes(value)){
-        exam.answers[q.id]=value;viewedExam=q.id;update('#question-feedback');
-      }
+      if(route.view!=='exam')break;
+      const result=answerExam(state.state,viewedExam,value);
+      if(result){state.state.exam=result.exam;viewedExam=result.viewed;update('#question-feedback');}
       break;
     }
     case 'next-exam':
@@ -312,21 +334,14 @@ app.addEventListener('change',event=>{
 window.addEventListener('hashchange',()=>{
   const past=from(),next=routeFor(location.hash);
   state.route=next;state.note='';state.card='';state.extraWords=false;state.recall=0;
-  if(next.view==='lexicon'&&next.id)markSeen(next.id);
-  if(next.view==='lesson'){
-    const card=selectedCard(next.collection);
-    if(card)markSeen(card.id);
-  }
+  recordVisibleCard(next);
   render();
   if(past.view==='lexicon'&&next.view==='lexicon'&&next.id)focus('#word-title');
   else {window.scrollTo({top:0,behavior:'instant'});app.querySelector<HTMLElement>('#content')?.focus({preventScroll:true});}
 });
-if(from().view!=='home') {
-  const route=from();
-  if(route.view==='lexicon'&&route.id)markSeen(route.id);
-  if(route.view==='lesson'){
-    const card=selectedCard(route.collection);
-    if(card)markSeen(card.id);
-  }
+function recordVisibleCard(route:Route){
+  const id=route.view==='lexicon'?route.id:route.view==='lesson'?selectedCard(route.collection)?.id:undefined;
+  if(id&&markSeen(id))persist();
 }
+recordVisibleCard(from());
 render();
