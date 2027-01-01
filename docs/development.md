@@ -27,3 +27,7 @@ write permission. Conflicts preserve the current view and offer loading the save
 record with confirmation. Retry uses the latest in-memory progress. Browser
 localStorage cannot compare and write atomically across tabs, and the two
 historical keys cannot commit in a single transaction.
+
+The location coordinator renders Back and Forward after either a popstate or
+hashchange event. It applies the URL language and ignores duplicate events for
+the same URL. Restoring a visible question does not credit another answer.

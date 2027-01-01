@@ -39,6 +39,7 @@ const state:LocalView={
   folio:archive.activeFolio,readingChallenge:archive.readingChallenge,readingHints:new Set(),readingMiss:'',
 };
 let viewedExam:string|null=null;
+let presentedUrl=location.href;
 const from=() => state.route;
 const t=(id:keyof typeof archiveCopy)=>archiveCopy[id][state.lang];
 const messages={
@@ -137,7 +138,7 @@ function setSpoiler(value:string){
   if(examQ&&questionSpoiler(examQ)>state.state.spoiler)viewedExam=null;
   const route=from();
   if(route.view==='lexicon'&&route.id&&!visibleEntry(route.id,state.state.spoiler)){
-    history.replaceState(null,'','#/lexicon');state.route={view:'lexicon'};
+    history.replaceState(null,'','#/lexicon');presentedUrl=location.href;state.route={view:'lexicon'};
   }
   if(!visibleEntry(state.compareId,state.state.spoiler)){
     state.compareId='habbin';state.compareTab='literal';
@@ -148,7 +149,7 @@ function switchLanguage(lang:Language){
   state.lang=lang;
   save(languageKey,lang);
   const url=new URL(location.href);url.searchParams.set('lang',lang);
-  history.replaceState(null,'',url);
+  history.replaceState(null,'',url);presentedUrl=url.href;
   render();focus(`[data-action="lang"][data-value="${lang}"]`);
 }
 function reset(){
@@ -331,14 +332,20 @@ app.addEventListener('change',event=>{
   }
 });
 
-window.addEventListener('hashchange',()=>{
-  const past=from(),next=routeFor(location.hash);
+function syncLocation(){
+  const url=new URL(location.href);
+  if(url.href===presentedUrl)return;
+  presentedUrl=url.href;
+  const past=from(),next=routeFor(url.hash);
+  state.lang=languageFor(url,load(languageKey),navigator.languages);
   state.route=next;state.note='';state.card='';state.extraWords=false;state.recall=0;
   recordVisibleCard(next);
   render();
   if(past.view==='lexicon'&&next.view==='lexicon'&&next.id)focus('#word-title');
   else {window.scrollTo({top:0,behavior:'instant'});app.querySelector<HTMLElement>('#content')?.focus({preventScroll:true});}
-});
+}
+window.addEventListener('popstate',syncLocation);
+window.addEventListener('hashchange',syncLocation);
 function recordVisibleCard(route:Route){
   const id=route.view==='lexicon'?route.id:route.view==='lesson'?selectedCard(route.collection)?.id:undefined;
   if(id&&markSeen(id))persist();

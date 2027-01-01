@@ -53,6 +53,23 @@ const saved=(page,key)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))
   assert.ok((await saved(p,archive)).seen.includes('stillsuit'));
   assert.equal(await p.locator('#journal-status').count(),0);
   await p.close();
+
+  const history=await browser.newPage();
+  await history.goto(url+'?lang=en');
+  await history.locator('a[href="#/lesson/before"]:visible').first().click();
+  await history.locator('[data-action="lesson-start"]').click();
+  await history.locator('[data-action="answer"]').first().click();
+  await history.locator('[data-action="lang"][data-value="pl"]').click();
+  const reviewed=await saved(history,progress);
+  const settle=()=>history.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await history.goBack();await settle();
+  assert(await history.locator('.opening-discovery').isVisible(), 'Back must restore the home screen after a language switch');
+  assert.equal(await history.locator('html').getAttribute('lang'),'en');
+  await history.goForward();await settle();
+  assert(await history.locator('#question-feedback').isVisible(), 'Forward must restore the existing feedback');
+  assert.equal(await history.locator('html').getAttribute('lang'),'pl');
+  assert.deepEqual(await saved(history,progress),reviewed);
+  await history.close();
  }finally{await browser.close();}
- console.log('Same-origin tab conflict, failed startup, denied writes and guarded retry passed.');
+ console.log('Same-origin tab conflict, failed startup, denied writes, guarded retry and multilingual history passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
